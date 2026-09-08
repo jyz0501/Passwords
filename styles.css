@@ -271,8 +271,9 @@ body {
 }
 
 .custom-controls {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 15px;
 }
 
@@ -280,6 +281,18 @@ body {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    width: 160px;
+    max-width: 160px;
+}
+
+.control-row:nth-child(2) {
+    width: 100px;
+    max-width: 100px;
+}
+
+.control-row:nth-child(3) {
+    width: 120px;
+    max-width: 120px;
 }
 
 .control-label {
@@ -288,6 +301,7 @@ body {
 }
 
 .time-input {
+    width: 100%;
     padding: 12px 15px;
     background: rgba(0, 0, 0, 0.3);
     border: 1px solid var(--card-border);
@@ -318,7 +332,7 @@ body {
     background: linear-gradient(135deg, rgba(0, 102, 204, 0.2), rgba(0, 200, 255, 0.1));
     border: 2px solid var(--primary-color);
     border-radius: 25px;
-    padding: 50px 30px;
+    padding: 34px 24px;
     text-align: center;
     box-shadow: 
         0 0 60px rgba(0, 102, 204, 0.3),
@@ -335,7 +349,7 @@ body {
 
 .result-value {
     font-family: var(--font-mono);
-    font-size: 64px;
+    font-size: 42px;
     font-weight: 700;
     color: var(--accent-color);
     text-shadow: 
@@ -588,5 +602,145 @@ body {
 
     .passwords-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+/* ===== 密码阵列 / 固定集合：单卡轮播显示 ===== */
+.carousel-wrap {
+    margin-top: 6px;
+}
+
+.carousel {
+    max-width: 620px;
+    margin: 0 auto;
+    padding: 6px 0;
+}
+
+.carousel-stage {
+    width: 100%;
+    overflow: hidden;
+    border-radius: 18px;
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+    touch-action: pan-y;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.carousel-stage.dragging {
+    cursor: grabbing;
+}
+
+.carousel-track {
+    display: flex;
+    transition: transform 0.38s cubic-bezier(0.22, 0.61, 0.36, 1);
+    will-change: transform;
+}
+
+.carousel-card {
+    flex: 0 0 100%;
+    width: 100%;
+    min-height: 168px;
+    padding: 26px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.carousel-card-value {
+    font-family: var(--font-mono);
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--accent-color);
+    text-shadow: 0 0 12px rgba(0, 255, 136, 0.35);
+    margin-bottom: 10px;
+    word-break: break-all;
+}
+
+.carousel-card-date {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+}
+
+.carousel-card-tip {
+    margin-top: 14px;
+    font-size: 12px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+}
+
+.carousel-card.is-correct .carousel-card-value {
+    color: #FFD700;
+    text-shadow: 0 0 16px rgba(255, 215, 0, 0.5);
+}
+
+.carousel-card.is-correct .carousel-card-date {
+    color: #FFD700;
+}
+
+.carousel-card.is-correct .carousel-card-tip {
+    color: rgba(255, 215, 0, 0.8);
+    font-weight: 600;
+}
+
+.carousel-card.copied {
+    background: rgba(0, 255, 136, 0.06);
+}
+
+.carousel-card.copied .carousel-card-tip {
+    color: var(--accent-color);
+    font-weight: 600;
+}
+
+.carousel-meta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 4px;
+}
+
+.carousel-bar {
+    flex: 1;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+
+.carousel-bar-fill {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+    transition: width 0.35s ease;
+}
+
+.carousel-position {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+    .result-value {
+        font-size: 32px;
+    }
+
+    .carousel-card {
+        min-height: 150px;
+        padding: 20px 14px 16px;
+    }
+
+    .carousel-card-value {
+        font-size: 26px;
     }
 }

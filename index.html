@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>设备工程模式密码陈列系统</title>
-    <link rel="stylesheet" href="styles.css?v=4">
+    <link rel="stylesheet" href="styles.css?v=11">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -52,8 +52,33 @@
                             <input type="date" id="date-input" class="time-input" onkeydown="return false">
                         </div>
                         <div class="control-row">
-                            <label class="control-label">时间</label>
-                            <input type="time" id="time-input" class="time-input" step="1" onkeydown="return false">
+                            <label class="control-label">小时</label>
+                            <select id="time-input" class="time-input">
+                                <option value="0">00 时</option>
+                                <option value="1">01 时</option>
+                                <option value="2">02 时</option>
+                                <option value="3">03 时</option>
+                                <option value="4">04 时</option>
+                                <option value="5">05 时</option>
+                                <option value="6">06 时</option>
+                                <option value="7">07 时</option>
+                                <option value="8">08 时</option>
+                                <option value="9">09 时</option>
+                                <option value="10">10 时</option>
+                                <option value="11">11 时</option>
+                                <option value="12">12 时</option>
+                                <option value="13">13 时</option>
+                                <option value="14">14 时</option>
+                                <option value="15">15 时</option>
+                                <option value="16">16 时</option>
+                                <option value="17">17 时</option>
+                                <option value="18">18 时</option>
+                                <option value="19">19 时</option>
+                                <option value="20">20 时</option>
+                                <option value="21">21 时</option>
+                                <option value="22">22 时</option>
+                                <option value="23">23 时</option>
+                            </select>
                         </div>
                         <div class="control-row">
                             <label class="control-label">UTC时区</label>
@@ -106,9 +131,9 @@
         <section class="passwords-section">
             <div class="section-header">
                 <h2 class="section-title">密码阵列</h2>
-                <p class="section-desc">总有一款适合你</p>
+                <p class="section-desc">总有一款适合你 · 支持左右滑动 / 箭头切换</p>
             </div>
-            <div class="passwords-grid" id="passwords-grid">
+            <div class="carousel-wrap" id="passwords-carousel">
             </div>
         </section>
         </div>
@@ -117,9 +142,9 @@
             <section class="passwords-section">
                 <div class="section-header">
                     <h2 class="section-title">固定时间密码集合</h2>
-                    <p class="section-desc">1月1日 0时 · 已去重</p>
+                    <p class="section-desc">1月1日 0时 · 已去重 · 支持左右滑动 / 箭头切换</p>
                 </div>
-                <div class="passwords-grid" id="fixed-passwords-grid">
+                <div class="carousel-wrap" id="fixed-passwords-carousel">
                 </div>
             </section>
         </div>
@@ -129,6 +154,6 @@
         </footer>
     </div>
 
-    <script src="script.js?v=4"></script>
+    <script src="script.js?v=7"></script>
 </body>
 </html>

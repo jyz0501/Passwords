@@ -4,6 +4,11 @@ let isRealTime = true;
 let customDateTime = null;
 let currentTimezoneOffset = 8;
 
+const WEIGHTS = generateWeightNumbers();
+
+let realtimeCarousel = null;
+let fixedCarousel = null;
+
 function getNowWithTimezone() {
     const now = new Date();
     const utc = now.getTime() + now.getTimezoneOffset() * 60000;
@@ -12,7 +17,7 @@ function getNowWithTimezone() {
 
 function getCurrentDateTime() {
     let date;
-    
+
     if (isRealTime) {
         date = getNowWithTimezone();
     } else if (customDateTime) {
@@ -20,14 +25,14 @@ function getCurrentDateTime() {
     } else {
         date = getNowWithTimezone();
     }
-    
+
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     const hours = String(date.getHours()).padStart(2, '0');
     const minutes = String(date.getMinutes()).padStart(2, '0');
     const seconds = String(date.getSeconds()).padStart(2, '0');
-    
+
     return {
         year,
         month,
@@ -47,17 +52,17 @@ function generateWeightNumbers() {
     const startMonth = 7;
     const endYear = 2026;
     const endMonth = 6;
-    
+
     for (let year = startYear; year <= endYear; year++) {
         const startM = year === startYear ? startMonth : 1;
         const endM = year === endYear ? endMonth : 12;
-        
+
         for (let month = startM; month <= endM; month++) {
             const weight = parseInt(`${year}${String(month).padStart(2, '0')}30`);
             weights.push(weight);
         }
     }
-    
+
     return weights;
 }
 
@@ -73,174 +78,317 @@ function formatWeightDate(weight) {
     return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
 }
 
-function renderFixedPasswords() {
-    const mmddhh = parseInt('010100');
-    const hours = '00';
-    const weights = generateWeightNumbers();
-    const grid = document.getElementById('fixed-passwords-grid');
+function copyText(text, onSuccess) {
+    function fallback() {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+            document.execCommand('copy');
+            if (onSuccess) onSuccess();
+        } catch (err) {
+            console.error('复制失败:', err);
+        }
+        document.body.removeChild(ta);
+    }
 
-    const seen = new Set();
-    const uniquePasswords = [];
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(onSuccess).catch(() => {
+            fallback();
+        });
+    } else {
+        fallback();
+    }
+}
 
-    weights.forEach(weight => {
-        const password = calculatePassword(mmddhh, hours, weight);
-        if (!seen.has(password)) {
-            seen.add(password);
-            uniquePasswords.push({ password, weight });
+/**
+ * 单卡轮播：一次只显示一个密码，支持 ▲/▼ 按钮、键盘方向键与左右滑动切换
+ */
+function createPasswordCarousel(containerId, weights) {
+    const container = document.getElementById(containerId);
+
+    const list = weights.map((weight, index) => ({
+        weight,
+        index,
+        isCorrect: weight === CORRECT_WEIGHT,
+        dateLabel: formatWeightDate(weight),
+        password: ''
+    }));
+    const count = list.length;
+
+    const cardHtml = (item) => `
+        <div class="carousel-card ${item.isCorrect ? 'is-correct' : ''}">
+            <div class="carousel-card-value">${item.password}</div>
+            <div class="carousel-card-date">${item.dateLabel}${item.isCorrect ? ' · 正确密码' : ''}</div>
+            <div class="carousel-card-tip">${item.isCorrect ? '✓ 当前正确密码' : '单击复制 · 支持左右滑动'}</div>
+        </div>`;
+
+    container.innerHTML = `
+        <div class="carousel">
+            <div class="carousel-stage">
+                <div class="carousel-track">
+                    ${list.map(cardHtml).join('')}
+                </div>
+            </div>
+            <div class="carousel-meta">
+                <div class="carousel-bar"><div class="carousel-bar-fill"></div></div>
+                <span class="carousel-position"></span>
+            </div>
+        </div>`;
+
+    if (count === 0) return null;
+
+    const root = container.querySelector('.carousel');
+    const track = root.querySelector('.carousel-track');
+    const stage = root.querySelector('.carousel-stage');
+    const posEl = root.querySelector('.carousel-position');
+    const barFill = root.querySelector('.carousel-bar-fill');
+    const cardEls = [...root.querySelectorAll('.carousel-card')];
+    const valueEls = cardEls.map(c => c.querySelector('.carousel-card-value'));
+
+    let current = 0;
+    let dragging = false;
+    let swiped = false;
+    let pointerStartX = null;
+    let pointerStartY = null;
+
+    function updateMeta() {
+        posEl.textContent = `${current + 1} / ${count}`;
+        barFill.style.width = `${((current + 1) / count) * 100}%`;
+    }
+
+    function moveTo(target, animate = true) {
+        if (count <= 1) {
+            current = 0;
+            updateMeta();
+            return;
+        }
+        current = ((target % count) + count) % count;
+        if (!animate) track.style.transition = 'none';
+        track.style.transform = `translateX(-${current * 100}%)`;
+        if (!animate) {
+            void track.offsetWidth;
+            track.style.transition = '';
+        }
+        updateMeta();
+    }
+
+    // 更新每个密码文本（时间/小时变化时调用，不重建 DOM，保留当前浏览位置）
+    function refreshPasswords(dt) {
+        list.forEach((item, i) => {
+            const password = calculatePassword(dt.mmddhh, dt.hours, item.weight);
+            if (password !== item.password) {
+                item.password = password;
+                valueEls[i].textContent = password;
+            }
+        });
+    }
+
+    function flashCopied(i) {
+        cardEls[i].classList.add('copied');
+        setTimeout(() => cardEls[i].classList.remove('copied'), 1600);
+    }
+
+    cardEls.forEach((card, i) => {
+        card.addEventListener('click', () => {
+            if (dragging || swiped || !list[i].password) return;
+            copyText(list[i].password, () => flashCopied(i));
+        });
+    });
+
+    // 触控 / 鼠标拖动滑动
+    stage.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        pointerStartX = e.clientX;
+        pointerStartY = e.clientY;
+        dragging = true;
+        swiped = false;
+        stage.classList.add('dragging');
+        track.style.transition = 'none';
+        try {
+            stage.setPointerCapture(e.pointerId);
+        } catch (err) { /* ignore */ }
+    });
+
+    stage.addEventListener('pointermove', (e) => {
+        if (!dragging || pointerStartX === null) return;
+        const dx = e.clientX - pointerStartX;
+        const dy = e.clientY - pointerStartY;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) swiped = true;
+        if (swiped) {
+            track.style.transform = `translateX(calc(-${current * 100}% + ${dx}px))`;
         }
     });
 
-    let html = '';
-    uniquePasswords.forEach(item => {
-        const isCorrect = item.weight === CORRECT_WEIGHT || calculatePassword(mmddhh, hours, CORRECT_WEIGHT) === item.password;
-        html += `
-            <div class="password-card ${isCorrect ? 'correct' : ''}" data-password="${item.password}">
-                <div class="password-value">${item.password}</div>
-                <div class="password-weight">${formatWeightDate(item.weight)}</div>
-                <div class="password-hint">点击复制密码</div>
-            </div>
-        `;
-    });
+    function endDrag(e) {
+        if (!dragging) return;
+        const dx = e.clientX - pointerStartX;
+        const dy = e.clientY - pointerStartY;
+        dragging = false;
+        pointerStartX = null;
+        pointerStartY = null;
+        stage.classList.remove('dragging');
+        track.style.transition = '';
+        if (swiped && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) {
+            moveTo(dx < 0 ? current + 1 : current - 1);
+        } else {
+            track.style.transform = `translateX(-${current * 100}%)`;
+        }
+    }
 
-    grid.innerHTML = html;
+    stage.addEventListener('pointerup', endDrag);
+    stage.addEventListener('pointercancel', endDrag);
 
-    grid.querySelectorAll('.password-card').forEach(card => {
-        card.addEventListener('click', function() {
-            const password = this.dataset.password;
-            navigator.clipboard.writeText(password).then(() => {
-                this.classList.add('copied');
-                setTimeout(() => { this.classList.remove('copied'); }, 2000);
-            }).catch(err => { console.error('复制失败:', err); });
-        });
-    });
+    updateMeta();
+
+    return {
+        refreshPasswords,
+        step: (dir) => moveTo(current + dir),
+        isVisible: () => !!container.offsetParent
+    };
 }
 
-function renderPasswords() {
-    const dt = getCurrentDateTime();
-    const weights = generateWeightNumbers();
-    const grid = document.getElementById('passwords-grid');
-    
-    let html = '';
-    weights.forEach((weight, index) => {
-        const password = calculatePassword(dt.mmddhh, dt.hours, weight);
-        const isCorrect = weight === CORRECT_WEIGHT;
-        html += `
-            <div class="password-card ${isCorrect ? 'correct' : ''}" data-password="${password}" data-index="${index}">
-                <div class="password-value">${password}</div>
-                <div class="password-weight">${formatWeightDate(weight)}</div>
-                <div class="password-hint">点击复制密码</div>
-            </div>
-        `;
+function initRealtimeCarousel() {
+    realtimeCarousel = createPasswordCarousel('passwords-carousel', WEIGHTS);
+}
+
+function renderFixedPasswords() {
+    const mmddhh = parseInt('010100');
+    const hours = '00';
+
+    const seen = new Set();
+    const uniqueWeights = [];
+
+    WEIGHTS.forEach(weight => {
+        const password = calculatePassword(mmddhh, hours, weight);
+        if (!seen.has(password)) {
+            seen.add(password);
+            uniqueWeights.push(weight);
+        }
     });
-    
-    grid.innerHTML = html;
-    
-    document.querySelectorAll('.password-card').forEach(card => {
-        card.addEventListener('click', function() {
-            const password = this.dataset.password;
-            navigator.clipboard.writeText(password).then(() => {
-                this.classList.add('copied');
-                setTimeout(() => {
-                    this.classList.remove('copied');
-                }, 2000);
-            }).catch(err => {
-                console.error('复制失败:', err);
-            });
-        });
-    });
+
+    fixedCarousel = createPasswordCarousel('fixed-passwords-carousel', uniqueWeights);
+    if (fixedCarousel) {
+        fixedCarousel.refreshPasswords({ mmddhh, hours });
+    }
 }
 
 function updateDisplay() {
     const dt = getCurrentDateTime();
-    
+
     document.getElementById('display-date').textContent = dt.dateStr;
     document.getElementById('display-time').textContent = dt.timeStr;
-    
+
     const tzSign = currentTimezoneOffset >= 0 ? '+' : '';
     document.querySelector('.time-zone-badge').textContent = `UTC${tzSign}${currentTimezoneOffset}`;
-    
+
     const password = calculatePassword(dt.mmddhh, dt.hours, CORRECT_WEIGHT);
     document.getElementById('final-password').textContent = password;
-    
-    renderPasswords();
+
+    if (realtimeCarousel) {
+        realtimeCarousel.refreshPasswords(dt);
+    }
 }
 
 function copyFinalPassword() {
     const password = document.getElementById('final-password').textContent;
-    navigator.clipboard.writeText(password).then(() => {
-        const btn = document.getElementById('copy-btn');
-        const originalText = btn.innerHTML;
+    const btn = document.getElementById('copy-btn');
+    const originalText = btn.innerHTML;
+
+    copyText(password, () => {
         btn.innerHTML = '<span class="copy-icon">✅</span><span class="copy-text">已复制</span>';
         btn.style.background = 'linear-gradient(135deg, #00FF88, #00C8FF)';
-        
+
         setTimeout(() => {
             btn.innerHTML = originalText;
             btn.style.background = '';
         }, 2000);
-    }).catch(err => {
-        console.error('复制失败:', err);
     });
 }
 
 function initCustomDateTime() {
     const now = getNowWithTimezone();
     document.getElementById('date-input').value = now.toISOString().split('T')[0];
-    document.getElementById('time-input').value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    document.getElementById('time-input').value = String(now.getHours());
 }
 
 function updateCustomDateTime() {
     const dateStr = document.getElementById('date-input').value;
-    const timeStr = document.getElementById('time-input').value;
-    
-    if (dateStr && timeStr) {
-        const [hours, minutes, seconds] = timeStr.split(':').map(Number);
+    const hourStr = document.getElementById('time-input').value;
+
+    if (dateStr && hourStr !== '') {
+        const hour = parseInt(hourStr, 10);
         const [year, month, day] = dateStr.split('-').map(Number);
-        
+
         const localOffset = new Date().getTimezoneOffset() * 60000;
-        customDateTime = new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds) + localOffset);
+        // 密码仅由 月日时 决定，分钟、秒固定为 0
+        customDateTime = new Date(Date.UTC(year, month - 1, day, hour, 0, 0) + localOffset);
         updateDisplay();
     }
 }
 
 document.addEventListener('DOMContentLoaded', function() {
     initCustomDateTime();
+    initRealtimeCarousel();
     updateDisplay();
     renderFixedPasswords();
-    
+
+    // 键盘方向键切换当前可见的密码轮播（上/下、左/右 均可）
+    document.addEventListener('keydown', function(e) {
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(tag)) return;
+
+        const carousel = [realtimeCarousel, fixedCarousel].find(c => c && c.isVisible());
+        if (!carousel) return;
+
+        if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+            carousel.step(-1);
+        } else {
+            carousel.step(1);
+        }
+        e.preventDefault();
+    });
+
     let intervalId = setInterval(updateDisplay, 1000);
-    
+
     document.getElementById('toggle-real-time').addEventListener('click', function() {
         isRealTime = true;
         document.getElementById('toggle-real-time').classList.add('active');
         document.getElementById('toggle-custom-time').classList.remove('active');
         document.getElementById('custom-controls').style.opacity = '0.5';
         document.getElementById('custom-controls').style.pointerEvents = 'none';
-        
+
         clearInterval(intervalId);
         intervalId = setInterval(updateDisplay, 1000);
         updateDisplay();
     });
-    
+
     document.getElementById('toggle-custom-time').addEventListener('click', function() {
         isRealTime = false;
         document.getElementById('toggle-real-time').classList.remove('active');
         document.getElementById('toggle-custom-time').classList.add('active');
         document.getElementById('custom-controls').style.opacity = '1';
         document.getElementById('custom-controls').style.pointerEvents = 'auto';
-        
+
         clearInterval(intervalId);
         updateCustomDateTime();
     });
-    
+
     document.getElementById('date-input').addEventListener('change', updateCustomDateTime);
     document.getElementById('time-input').addEventListener('change', updateCustomDateTime);
-    
+
     document.getElementById('timezone-select').addEventListener('change', function() {
         currentTimezoneOffset = parseInt(this.value);
         initCustomDateTime();
         updateCustomDateTime();
     });
-    
+
     document.getElementById('copy-btn').addEventListener('click', copyFinalPassword);
 
     document.querySelectorAll('.page-tab').forEach(tab => {
