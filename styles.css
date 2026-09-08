@@ -281,18 +281,18 @@ body {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    width: 160px;
-    max-width: 160px;
+    width: 140px;
+    max-width: 140px;
 }
 
 .control-row:nth-child(2) {
-    width: 100px;
-    max-width: 100px;
+    width: 90px;
+    max-width: 90px;
 }
 
 .control-row:nth-child(3) {
-    width: 120px;
-    max-width: 120px;
+    width: 100px;
+    max-width: 100px;
 }
 
 .control-label {
