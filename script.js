@@ -2,12 +2,12 @@ const CORRECT_WEIGHT = 20250830;
 
 let isRealTime = true;
 let customDateTime = null;
+let customUtcMs = null;
 let currentTimezoneOffset = 8;
 
 const WEIGHTS = generateWeightNumbers();
 
 let realtimeCarousel = null;
-let fixedCarousel = null;
 
 function getNowWithTimezone() {
     const now = new Date();
@@ -48,7 +48,7 @@ function getCurrentDateTime() {
 
 function generateWeightNumbers() {
     const weights = [];
-    const startYear = 2024;
+    const startYear = 2023;
     const startMonth = 7;
     const endYear = 2026;
     const endMonth = 6;
@@ -74,8 +74,7 @@ function calculatePassword(mmddhh, hours, weight) {
 }
 
 function formatWeightDate(weight) {
-    const s = String(weight);
-    return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+    return String(weight).slice(2, 8);
 }
 
 function copyText(text, onSuccess) {
@@ -259,22 +258,36 @@ function initRealtimeCarousel() {
 function renderFixedPasswords() {
     const mmddhh = parseInt('010100');
     const hours = '00';
+    const grid = document.getElementById('fixed-passwords-grid');
 
     const seen = new Set();
-    const uniqueWeights = [];
+    const uniquePasswords = [];
 
     WEIGHTS.forEach(weight => {
         const password = calculatePassword(mmddhh, hours, weight);
         if (!seen.has(password)) {
             seen.add(password);
-            uniqueWeights.push(weight);
+            uniquePasswords.push(password);
         }
     });
 
-    fixedCarousel = createPasswordCarousel('fixed-passwords-carousel', uniqueWeights);
-    if (fixedCarousel) {
-        fixedCarousel.refreshPasswords({ mmddhh, hours });
-    }
+    const correctPassword = calculatePassword(mmddhh, hours, CORRECT_WEIGHT);
+
+    grid.innerHTML = uniquePasswords.map(password => `
+        <div class="password-card ${password === correctPassword ? 'correct' : ''}" data-password="${password}">
+            <div class="password-value">${password}</div>
+            <div class="password-hint">点击复制密码</div>
+        </div>
+    `).join('');
+
+    grid.querySelectorAll('.password-card').forEach(card => {
+        card.addEventListener('click', () => {
+            copyText(card.dataset.password, () => {
+                card.classList.add('copied');
+                setTimeout(() => card.classList.remove('copied'), 1600);
+            });
+        });
+    });
 }
 
 function updateDisplay() {
@@ -314,6 +327,7 @@ function initCustomDateTime() {
     const now = getNowWithTimezone();
     document.getElementById('date-input').value = now.toISOString().split('T')[0];
     document.getElementById('time-input').value = String(now.getHours());
+    customUtcMs = readSelectedUtcMs();
 }
 
 function updateCustomDateTime() {
@@ -331,21 +345,75 @@ function updateCustomDateTime() {
     }
 }
 
+function readSelectedUtcMs() {
+    const dateStr = document.getElementById('date-input').value;
+    const hourStr = document.getElementById('time-input').value;
+    if (!dateStr || hourStr === '') return null;
+
+    const [year, month, day] = dateStr.split('-').map(Number);
+    const hour = parseInt(hourStr, 10);
+    return Date.UTC(year, month - 1, day, hour, 0, 0) - currentTimezoneOffset * 3600000;
+}
+
+// 小时变动时，按同一时刻反推对应时区（优先保持日期不变，再取离当前时区最近的偏移）
+function syncTimezoneWithHour() {
+    const utcMs = customUtcMs !== null ? customUtcMs : readSelectedUtcMs();
+    if (utcMs === null) return;
+
+    const dateStr = document.getElementById('date-input').value;
+    const hour = parseInt(document.getElementById('time-input').value, 10);
+    let best = null;
+
+    for (let offset = -12; offset <= 14; offset++) {
+        const local = new Date(utcMs + offset * 3600000);
+        if (local.getUTCHours() !== hour) continue;
+        const localDate = local.toISOString().slice(0, 10);
+        const score = (localDate === dateStr ? 0 : 100) + Math.abs(offset - currentTimezoneOffset);
+        if (best === null || score < best.score) {
+            best = { offset, score, localDate, localHour: local.getUTCHours() };
+        }
+    }
+
+    if (best !== null) {
+        currentTimezoneOffset = best.offset;
+        document.getElementById('timezone-select').value = String(best.offset);
+        document.getElementById('date-input').value = best.localDate;
+        document.getElementById('time-input').value = String(best.localHour);
+    }
+    customUtcMs = utcMs;
+    updateCustomDateTime();
+}
+
+// 时区变动时，按同一时刻换算对应的小时与日期
+function syncHourWithTimezone() {
+    const utcMs = customUtcMs !== null ? customUtcMs : readSelectedUtcMs();
+    const newOffset = parseInt(document.getElementById('timezone-select').value, 10);
+    currentTimezoneOffset = newOffset;
+
+    if (utcMs !== null) {
+        const local = new Date(utcMs + newOffset * 3600000);
+        document.getElementById('date-input').value = local.toISOString().slice(0, 10);
+        document.getElementById('time-input').value = String(local.getUTCHours());
+    }
+    customUtcMs = utcMs;
+    updateCustomDateTime();
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     initCustomDateTime();
     initRealtimeCarousel();
     updateDisplay();
     renderFixedPasswords();
 
-    // 键盘方向键切换当前可见的密码轮播（上/下、左/右 均可）
+    // 键盘方向键切换实时密码轮播（上/下、左/右 均可）
     document.addEventListener('keydown', function(e) {
         if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
 
         const tag = (document.activeElement && document.activeElement.tagName) || '';
         if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(tag)) return;
 
-        const carousel = [realtimeCarousel, fixedCarousel].find(c => c && c.isVisible());
-        if (!carousel) return;
+        const carousel = realtimeCarousel;
+        if (!carousel || !carousel.isVisible()) return;
 
         if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
             carousel.step(-1);
@@ -355,39 +423,35 @@ document.addEventListener('DOMContentLoaded', function() {
         e.preventDefault();
     });
 
-    let intervalId = setInterval(updateDisplay, 1000);
+    let intervalId = null;
 
-    document.getElementById('toggle-real-time').addEventListener('click', function() {
-        isRealTime = true;
-        document.getElementById('toggle-real-time').classList.add('active');
-        document.getElementById('toggle-custom-time').classList.remove('active');
-        document.getElementById('custom-controls').style.opacity = '0.5';
-        document.getElementById('custom-controls').style.pointerEvents = 'none';
-
-        clearInterval(intervalId);
-        intervalId = setInterval(updateDisplay, 1000);
-        updateDisplay();
-    });
-
-    document.getElementById('toggle-custom-time').addEventListener('click', function() {
-        isRealTime = false;
-        document.getElementById('toggle-real-time').classList.remove('active');
-        document.getElementById('toggle-custom-time').classList.add('active');
-        document.getElementById('custom-controls').style.opacity = '1';
-        document.getElementById('custom-controls').style.pointerEvents = 'auto';
+    function setTimeMode(realTime) {
+        isRealTime = realTime;
+        document.getElementById('toggle-real-time').classList.toggle('active', realTime);
+        document.getElementById('toggle-custom-time').classList.toggle('active', !realTime);
+        document.querySelector('.time-display-row').style.display = realTime ? 'flex' : 'none';
+        document.getElementById('custom-controls').style.display = realTime ? 'none' : '';
 
         clearInterval(intervalId);
+        if (realTime) {
+            intervalId = setInterval(updateDisplay, 1000);
+            updateDisplay();
+        } else {
+            updateCustomDateTime();
+        }
+    }
+
+    setTimeMode(true);
+
+    document.getElementById('toggle-real-time').addEventListener('click', () => setTimeMode(true));
+    document.getElementById('toggle-custom-time').addEventListener('click', () => setTimeMode(false));
+
+    document.getElementById('date-input').addEventListener('change', function() {
+        customUtcMs = readSelectedUtcMs();
         updateCustomDateTime();
     });
-
-    document.getElementById('date-input').addEventListener('change', updateCustomDateTime);
-    document.getElementById('time-input').addEventListener('change', updateCustomDateTime);
-
-    document.getElementById('timezone-select').addEventListener('change', function() {
-        currentTimezoneOffset = parseInt(this.value);
-        initCustomDateTime();
-        updateCustomDateTime();
-    });
+    document.getElementById('time-input').addEventListener('change', syncTimezoneWithHour);
+    document.getElementById('timezone-select').addEventListener('change', syncHourWithTimezone);
 
     document.getElementById('copy-btn').addEventListener('click', copyFinalPassword);
 

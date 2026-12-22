@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>设备工程模式密码陈列系统</title>
-    <link rel="stylesheet" href="styles.css?v=12">
+    <link rel="stylesheet" href="styles.css?v=15">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -46,7 +46,7 @@
                         </div>
                     </div>
 
-                    <div class="custom-controls" id="custom-controls">
+                    <div class="custom-controls" id="custom-controls" style="display:none;">
                         <div class="control-row">
                             <label class="control-label">日期</label>
                             <input type="date" id="date-input" class="time-input" onkeydown="return false">
@@ -142,9 +142,9 @@
             <section class="passwords-section">
                 <div class="section-header">
                     <h2 class="section-title">固定时间密码集合</h2>
-                    <p class="section-desc">1月1日 0时 · 已去重 · 支持左右滑动 / 箭头切换</p>
+                    <p class="section-desc">1月1日 0时 · 已去重 · 点击复制密码</p>
                 </div>
-                <div class="carousel-wrap" id="fixed-passwords-carousel">
+                <div class="passwords-grid fixed-passwords-grid" id="fixed-passwords-grid">
                 </div>
             </section>
         </div>
@@ -154,6 +154,6 @@
         </footer>
     </div>
 
-    <script src="script.js?v=7"></script>
+    <script src="script.js?v=13"></script>
 </body>
 </html>
