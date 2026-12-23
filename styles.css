@@ -472,35 +472,7 @@ body {
     font-weight: 700;
     color: var(--accent-color);
     text-shadow: 0 0 10px rgba(0, 255, 136, 0.3);
-    margin-bottom: 8px;
     text-align: center;
-}
-
-.password-weight {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--text-muted);
-    text-align: center;
-    letter-spacing: 1px;
-    margin-bottom: 8px;
-    opacity: 0.35;
-    transition: opacity 0.3s ease;
-}
-
-.password-card:hover .password-weight {
-    opacity: 1;
-}
-
-.password-hint {
-    font-size: 11px;
-    color: var(--text-muted);
-    opacity: 0;
-    text-align: center;
-    transition: opacity 0.3s ease;
-}
-
-.password-card:hover .password-hint {
-    opacity: 1;
 }
 
 .password-card.copied {
@@ -520,11 +492,6 @@ body {
 
 .password-card.correct::before {
     background: linear-gradient(90deg, #FFD700, #FFA500);
-    opacity: 1;
-}
-
-.password-card.correct .password-weight {
-    color: #FFD700;
     opacity: 1;
 }
 
@@ -653,8 +620,8 @@ body {
 .carousel-card {
     flex: 0 0 100%;
     width: 100%;
-    min-height: 168px;
-    padding: 26px 20px 20px;
+    min-height: 120px;
+    padding: 20px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -669,22 +636,7 @@ body {
     letter-spacing: 1px;
     color: var(--accent-color);
     text-shadow: 0 0 12px rgba(0, 255, 136, 0.35);
-    margin-bottom: 10px;
     word-break: break-all;
-}
-
-.carousel-card-date {
-    font-family: var(--font-mono);
-    font-size: 13px;
-    color: var(--text-secondary);
-    letter-spacing: 1px;
-}
-
-.carousel-card-tip {
-    margin-top: 14px;
-    font-size: 12px;
-    color: var(--text-muted);
-    letter-spacing: 1px;
 }
 
 .carousel-card.is-correct .carousel-card-value {
@@ -692,22 +644,8 @@ body {
     text-shadow: 0 0 16px rgba(255, 215, 0, 0.5);
 }
 
-.carousel-card.is-correct .carousel-card-date {
-    color: #FFD700;
-}
-
-.carousel-card.is-correct .carousel-card-tip {
-    color: rgba(255, 215, 0, 0.8);
-    font-weight: 600;
-}
-
 .carousel-card.copied {
     background: rgba(0, 255, 136, 0.06);
-}
-
-.carousel-card.copied .carousel-card-tip {
-    color: var(--accent-color);
-    font-weight: 600;
 }
 
 .carousel-meta {
@@ -773,11 +711,6 @@ body {
 
 .fixed-passwords-grid .password-value {
     font-size: 28px;
-    margin-bottom: 12px;
-}
-
-.fixed-passwords-grid .password-hint {
-    opacity: 0.7;
 }
 
 @media (max-width: 900px) {

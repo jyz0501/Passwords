@@ -114,7 +114,7 @@ function createPasswordCarousel(containerId, weights) {
         weight,
         index,
         isCorrect: weight === CORRECT_WEIGHT,
-        dateLabel: formatWeightDate(weight),
+        sop: formatWeightDate(weight),
         password: ''
     }));
     const count = list.length;
@@ -122,8 +122,6 @@ function createPasswordCarousel(containerId, weights) {
     const cardHtml = (item) => `
         <div class="carousel-card ${item.isCorrect ? 'is-correct' : ''}">
             <div class="carousel-card-value">${item.password}</div>
-            <div class="carousel-card-date">${item.dateLabel}${item.isCorrect ? ' · 正确密码' : ''}</div>
-            <div class="carousel-card-tip">${item.isCorrect ? '✓ 当前正确密码' : '单击复制 · 支持左右滑动'}</div>
         </div>`;
 
     container.innerHTML = `
@@ -195,7 +193,7 @@ function createPasswordCarousel(containerId, weights) {
     cardEls.forEach((card, i) => {
         card.addEventListener('click', () => {
             if (dragging || swiped || !list[i].password) return;
-            copyText(list[i].password, () => flashCopied(i));
+            copyText(list[i].sop, () => flashCopied(i));
         });
     });
 
@@ -260,29 +258,30 @@ function renderFixedPasswords() {
     const hours = '00';
     const grid = document.getElementById('fixed-passwords-grid');
 
-    const seen = new Set();
+    const seen = new Map();
     const uniquePasswords = [];
 
     WEIGHTS.forEach(weight => {
         const password = calculatePassword(mmddhh, hours, weight);
         if (!seen.has(password)) {
-            seen.add(password);
-            uniquePasswords.push(password);
+            seen.set(password, { password, sop: formatWeightDate(weight) });
+            uniquePasswords.push(seen.get(password));
+        } else if (weight === CORRECT_WEIGHT) {
+            seen.get(password).sop = formatWeightDate(weight);
         }
     });
 
     const correctPassword = calculatePassword(mmddhh, hours, CORRECT_WEIGHT);
 
-    grid.innerHTML = uniquePasswords.map(password => `
-        <div class="password-card ${password === correctPassword ? 'correct' : ''}" data-password="${password}">
-            <div class="password-value">${password}</div>
-            <div class="password-hint">点击复制密码</div>
+    grid.innerHTML = uniquePasswords.map(item => `
+        <div class="password-card ${item.password === correctPassword ? 'correct' : ''}" data-sop="${item.sop}">
+            <div class="password-value">${item.password}</div>
         </div>
     `).join('');
 
     grid.querySelectorAll('.password-card').forEach(card => {
         card.addEventListener('click', () => {
-            copyText(card.dataset.password, () => {
+            copyText(card.dataset.sop, () => {
                 card.classList.add('copied');
                 setTimeout(() => card.classList.remove('copied'), 1600);
             });
